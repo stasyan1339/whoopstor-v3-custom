@@ -1,4 +1,5 @@
 #include "limits.h"
+#include "ru_text.h"
 #include "cal.h"
 
 #define LIM_PERIOD     22       /* the budget is worked out every 22 passes (~100 ms) */
@@ -149,6 +150,6 @@ uint8_t vmin_step(uint8_t v, uint8_t up) { return ladder(v, up, VMIN_STEPS); }
 
 const char *lim_mode_name(uint8_t m)
 {
-    static const CODE char *const NAME[LM_NMODES] = { "EQUAL", "CH1 FIRST", "HIGH V FIRST" };
+    static const CODE char *const NAME[LM_NMODES] = { RU_EQUAL, RU_CH1_FIRST, RU_HIGH_V_FIRST };
     return NAME[m < LM_NMODES ? m : LM_EQUAL];
 }

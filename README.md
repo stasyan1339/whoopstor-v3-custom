@@ -1,3 +1,14 @@
+# WhoopStor V3 Custom
+
+Кастомная прошивка для VIFLY WhoopStor 3 на базе OpenWS3. Сборка добавляет русское меню, анимированную заставку WHOOPSTOR, малые номера портов, чередование тока и мА·ч и расчётную индикацию тока разряда. Для сборки нужен SDCC 4.6.0.
+
+- [Руководство](GUIDE.md)
+- [Аппаратная часть](HARDWARE.md)
+- [Протокол USB](USB.md)
+- [Лицензия MIT и авторские уведомления](LICENSE)
+
+Готовый бинарник доступен в разделе **Releases**. Перед записью выньте аккумуляторы, отключите XT60/DC и подключите WhoopStor V3 только по USB.
+
 # OpenWS3 — open firmware for the WhoopStor V3
 
 <a href="https://discord.gg/n95aNxqCM"><img src="docs/discord-banner.svg" alt="Join the OpenWS3 Discord: questions, problems, news" width="880"></a>
@@ -119,8 +130,8 @@ Opened from the menu. B2 is the next page, B1 the previous page, BACK (both held
 | Both buttons, tap | open the menu |
 
 Header: set current (with a `*` when some port has its own current or is off), input voltage, target voltage (red while charging).
-Cells: port voltage, and below it the measured current while charging, for one second in four the current the port charges at
-(`>0.8A`), and `LIMIT` when a user limit keeps the port waiting with no current. An idle port shows the current it will charge at
+Cells: port voltage, and below it current and net mAh, alternating every two seconds during a run. A port held by a user limit
+uses the warning colour. Before a run, an idle port shows the current it will charge at
 (`>0.5A`), or `OFF` (dimmed) if it sits the run out; otherwise `TEST` / `REST` / `WAIT` / `DONE` / `BLEED` / `ERR`. The dot shows the state.
 
 **Port settings.** Each port can have its own current, or be left out of the run. Hold button 2 on the main screen: the cells

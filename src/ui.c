@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "ru_text.h"
 #include "layout.h"
 #include "theme.h"
 #include "lcd.h"
@@ -7,10 +8,9 @@
 #include "chg.h"
 #include "dbgscr.h"
 #include "portset.h"
-#include "version.h"
-#include "version_build.h"
 
-#define NELEM (3 + NPORTS * 3)           /* 3 header boxes, then per port: voltage, status text, dot */
+#define HDR_AUX_FIRST (3 + NPORTS * 3)
+#define NELEM UI_MAIN_STEPS
 #define NBOX  (3 + NPORTS)               /* the 3 header boxes, then the port cells */
 
 /* What the screen shows, so that only changes are drawn.  An element is its text and colour (a dot or frame has no text: it is
@@ -57,22 +57,48 @@ static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16
     lcd_text(w >= LCD_PX_W ? 0 : (uint8_t)((LCD_PX_W - w) / 2), y, text, sx, sy, fg, bg);
 }
 
-#define STR_(x) #x
-#define STR(x)  STR_(x)
-#if FW_PRE
-#define FW_STAGE "-BETA." STR(FW_PRE)
-#else
-#define FW_STAGE ""
-#endif
+/* White pixels from WHOOPSTOR_160x80.png, cropped to the lettering.
+ * Rows are 18 bytes each, with the leftmost pixel in the high bit. */
+static const CODE uint8_t SPLASH_LOGO[] = {
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xFF, 0xC0, 0x7F, 0xE3, 0xFF, 0xE1, 0xFE, 0x0F, 0xFC, 0x00,
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xFF, 0xC0, 0x7F, 0xE3, 0xFF, 0xE1, 0xFE, 0x0F, 0xFC, 0x00,
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xFF, 0xC0, 0x7F, 0xE3, 0xFF, 0xE1, 0xFE, 0x0F, 0xFC, 0x00,
+    0xE0, 0x0E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x39, 0x80, 0x00, 0x1C, 0x06, 0x01, 0xCE, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x39, 0x80, 0x00, 0x1C, 0x06, 0x01, 0xCE, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x39, 0x80, 0x00, 0x1C, 0x06, 0x01, 0xCE, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x39, 0x80, 0x00, 0x1C, 0x06, 0x01, 0xCE, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x39, 0x80, 0x00, 0x1C, 0x06, 0x01, 0xCE, 0x03, 0x80,
+    0xE3, 0x8E, 0x3F, 0xFE, 0x70, 0x1C, 0xE0, 0x18, 0xFF, 0xC0, 0x7F, 0x80, 0x1C, 0x06, 0x01, 0xCF, 0xFC, 0x00,
+    0xE3, 0x8E, 0x3F, 0xFE, 0x70, 0x1C, 0xE0, 0x18, 0xFF, 0xC0, 0x7F, 0x80, 0x1C, 0x06, 0x01, 0xCF, 0xFC, 0x00,
+    0xE3, 0x8E, 0x3F, 0xFE, 0x70, 0x1C, 0xE0, 0x18, 0xFF, 0xC0, 0x7F, 0x80, 0x1C, 0x06, 0x01, 0xCF, 0xFC, 0x00,
+    0xE3, 0x8E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x00, 0x00, 0xE0, 0x1C, 0x06, 0x01, 0xCE, 0x70, 0x00,
+    0xE3, 0x8E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x00, 0x00, 0xE0, 0x1C, 0x06, 0x01, 0xCE, 0x70, 0x00,
+    0xFC, 0x7E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x00, 0x00, 0xE0, 0x1C, 0x06, 0x01, 0xCE, 0x0C, 0x00,
+    0xFC, 0x7E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x00, 0x00, 0xE0, 0x1C, 0x06, 0x01, 0xCE, 0x0C, 0x00,
+    0xFC, 0x7E, 0x38, 0x0E, 0x70, 0x1C, 0xE0, 0x18, 0xE0, 0x00, 0x00, 0xE0, 0x1C, 0x06, 0x01, 0xCE, 0x0C, 0x00,
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xE0, 0x01, 0xFF, 0x80, 0x1C, 0x01, 0xFE, 0x0E, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xE0, 0x01, 0xFF, 0x80, 0x1C, 0x01, 0xFE, 0x0E, 0x03, 0x80,
+    0xE0, 0x0E, 0x38, 0x0E, 0x0F, 0xE0, 0x1F, 0xE0, 0xE0, 0x01, 0xFF, 0x80, 0x1C, 0x01, 0xFE, 0x0E, 0x03, 0x80,
+};
+
+void ui_splash_frame(uint8_t frame)
+{
+    static const CODE uint8_t PULSE[] = {
+        31, 30, 29, 27, 24, 21, 18, 15, 12, 11,
+        10, 11, 12, 15, 18, 21, 24, 27, 29, 30
+    };
+    uint8_t level = PULSE[frame % sizeof PULSE];
+    uint8_t green = (uint8_t)((level << 1) | (level >> 4));
+    uint16_t color = ((uint16_t)level << 11) | ((uint16_t)green << 5) | level;
+    lcd_mono(12, 29, 137, 19, SPLASH_LOGO, color, 0x0000);
+}
 
 void ui_splash(void)
 {
-    lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
-    lcd_fill(0, 14, LCD_PX_W, 3, th(R_BAD));
-    lcd_fill(0, 63, LCD_PX_W, 3, th(R_BAD));
-    centered(24, "OPENWS3", 2, 2, th(R_TEXT), th(R_BG));
-    centered(44, "OPEN FW FOR WHOOPSTOR V3", 1, 1, th(R_INFO), th(R_BG));
-    centered(54, "V" STR(FW_MAJOR) "." STR(FW_MINOR) FW_STAGE " " FW_BUILD_STR, 1, 1, th(R_DIM), th(R_BG));
+    lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, 0x0000);
+    lcd_fill(0, 11, LCD_PX_W, 4, 0xF800);
+    lcd_fill(0, 65, LCD_PX_W, 4, 0xF800);
+    ui_splash_frame(0);
 }
 
 static char XD mbig[8];                              /* the big line of the message on the screen, and its colour */
@@ -131,13 +157,13 @@ static void box_draw(uint8_t b, uint16_t bg)
     if (b < 3) {
         lcd_fill(box_x(b), UI_HDR_Y, UI_BOX_W, UI_HDR_H, bg);
         shown[b][0] = 0;
+        if (b) shown[HDR_AUX_FIRST + b - 1][0] = 0;
         return;
     }
     p = b - 3; x = box_x(p % 3); y = cell_y(p);
     lcd_fill(x, y, UI_BOX_W, UI_CELL_H, bg);
-    lcd_fill(x + UI_BADGE_X, y + 2, UI_BADGE_W, UI_CELL_H - 4, th(R_BADGE0 + p));
     d[0] = (char)('1' + p); d[1] = 0;
-    lcd_text(x + UI_BADGE_X + 2, y + 6, d, 1, 2, th(R_BG), th(R_BADGE0 + p));
+    lcd_text(x + UI_PORT_NUM_X, y + UI_PORT_NUM_Y, d, 1, 1, bg == th(R_FULL) ? th(R_FULLTX) : UI_C_PORT_NUM, bg);
     for (k = 0; k < 3; k++) shown[3 + p * 3 + k][0] = 0;
 }
 
@@ -191,25 +217,44 @@ static uint8_t mixed(const ui_state_t *s)
 
 static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
 {
-    static const CODE char *const ALARM[] = { "", "VIN!", "VCC!", "RAIL!", "", "V LIMIT" };   /* by STOP_* */
+    static const CODE char *const ALARM[] = { "", RU_INPUT_ALARM, "VCC!", RU_RAIL_ALARM, "", RU_INPUT_LIMIT_ALARM };   /* by STOP_* */
     uint16_t col = th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
-        if (e == 0) scopy(t, "PORTS");
+        if (e == 0) scopy(t, RU_PORTS);
         else if (e == 1) {
-            if (s->locked) { scopy(t, "LOCKED"); col = th(R_WARN); }
-            else { scopy(t, "PORT "); t[5] = (char)('1' + s->sel); t[6] = 0; }
+            if (s->locked) { scopy(t, RU_PORT_LOCK); col = th(R_WARN); }
+            else { scopy(t, RU_PORT_PREFIX); t[5] = (char)('1' + s->sel); t[6] = 0; }
         } else scopy(t, s->ps == 2 ? "- + OK" : "< > OK");
     } else if (e == 0) {
         fmt_a1(t, cal_set_to_ma(s->iset));
         if (mixed(s)) { uint8_t n = slen(t); t[n] = '*'; t[n + 1] = 0; }
     } else if (e == 1) {
         if (s->alarm) { scopy(t, ALARM[s->alarm]); col = th(R_WARN); }
-        else if (s->usb_off && s->tphase) { scopy(t, "USB OFF"); col = th(R_GOOD); }   /* 1 s in 4 */
+        else if (s->usb_off && s->tphase) { scopy(t, RU_USB_OFF_SHORT); col = th(R_GOOD); }   /* 1 s in 4 */
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
     pad(t, 7);
     box(e, bg);
-    put(e, box_x(e) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY, 2, col, bg, t);
+    put(e, box_x(e) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY, (!e || s->ps) ? 2 : 1, col, bg, t);
+}
+
+static void header_aux(const ui_state_t *s, uint8_t e, char XD *t) REENT
+{
+    uint8_t b = (uint8_t)(e - HDR_AUX_FIRST + 1);
+    uint16_t bg = s->run ? th(R_RUN) : th(R_BOX);
+    uint16_t fg = th(R_TEXT);
+    if (s->ps) return;
+    if (b == 1) {
+        t[0] = '~';
+        if (s->input_ma < 9995u) fmt_a2(t + 1, s->input_ma);
+        else fmt_a1(t + 1, s->input_ma);
+    } else {
+        scopy(t, s->board_warm ? RU_BOARD_WARM : RU_BOARD_NORMAL);
+        if (s->board_warm) fg = th(R_WARN);
+    }
+    pad(t, 7);
+    box(b, bg);
+    put(e, box_x(b) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY_AUX, 1, fg, bg, t);
 }
 
 /* "0.5A", the current a port charges at */
@@ -223,10 +268,11 @@ static const CODE struct { uint8_t dx, dy, sy; } FLD[2] = { { UI_CELL_VX, UI_CEL
 static void element(const ui_state_t *s, uint8_t e) REENT
 {
     static char XD t[10];                      /* external RAM: direct RAM is full */
-    static uint8_t XD pick, count, ux;         /* the item of the port cell shown now; t holds a count, which takes its unit after it, there */
+    static uint8_t XD count, ux;               /* t holds a count, which takes its unit after it */
     uint8_t k, p, part, x, y, st, off, full;
     uint16_t fg, bg;
     if (e < 3) { header(s, e, t); return; }
+    if (e >= HDR_AUX_FIRST) { header_aux(s, e, t); return; }
     k = e - 3; p = k / 3; part = k % 3;
     x = box_x(p % 3); y = cell_y(p);
     st = s->state[p]; off = s->set[p] == PV_OFF;
@@ -236,12 +282,12 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     if (s->ps) {                                     /* port settings: the value big, what kind of value small, a frame round the selection */
         uint8_t edit = s->ps == 2 && p == s->sel;
         if (part == 0) {
-            if (off) scopy(t + edit, "OFF"); else amps1(t + edit, s->want[p]);
+            if (off) scopy(t + edit, RU_OFF); else amps1(t + edit, s->want[p]);
             if (edit) { uint8_t n; t[0] = '<'; n = slen(t); t[n] = '>'; t[n + 1] = 0; }
             pad(t, 6);
             fg = edit ? th(R_WARN) : off ? th(R_DIM) : th(R_TEXT);
         } else if (part == 1) {
-            scopy(t, off ? "OFF" : s->set[p] == PV_AUTO ? "AUTO" : "SET");
+            scopy(t, off ? RU_OFF : s->set[p] == PV_AUTO ? RU_AUTO : RU_PORT_OWN);
             pad(t, 5);
             fg = off || s->set[p] == PV_AUTO ? th(R_DIM) : th(R_INFO);
         } else {
@@ -254,32 +300,28 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         fmt_v2(t, cal_port_mv(s->v[p]));
         fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
     } else if (part == 1) {
-        /* the items of a port take turns, one second each: charging: the measured current, the target; any other state its name; an idle
-           port only the target, an OFF one OFF; and last the net count when there is one;
-           a tap on the right button while charging fixes one item for all ports (ui.h view): each shows its own unit */
-        static const CODE char *const NAME[] = { "", "TEST", "", "REST", "DONE", "BLEED", "ERR", "WAIT" };   /* by PS_* */
-        fg = status_color(st);
-        if (!s->view) pick = s->slot % ((st == PS_CHARGE) + 1 + (s->mah[p] != 0));
-        else if (s->view == 3) pick = s->mah[p] || st == PS_CHARGE ? (st == PS_CHARGE) + 1 : 0;   /* a charging port shows its count even when 0 */
-        else pick = st == PS_CHARGE ? s->view - 1 : 0;
-        count = pick == (st == PS_CHARGE) + 1;
-        if (st == PS_IDLE && off) { scopy(t, "OFF"); fg = th(R_DIM); }
+        /* A running port alternates its measured charge or estimated discharge current with the net mAh.
+           Keep fault messages visible and show the requested current only before a run. */
+        static const CODE char *const NAME[] = { "", RU_TEST, "", RU_REST, RU_DONE, "", RU_ERROR_SHORT, RU_WAIT };   /* by PS_* */
+        fg = s->parked[p] && st == PS_CHARGE ? th(R_WARN) : status_color(st);
+        count = !off && st != PS_FAULT && s->show_mah && (st == PS_CHARGE || st == PS_BLEED || s->mah[p] != 0);
+        if (st == PS_IDLE && off) { scopy(t, RU_OFF); fg = th(R_DIM); }
         else if (count) count_text(t, s->mah[p]);
-        else if ((st == PS_CHARGE && pick == 1) || st == PS_IDLE) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = th(R_INFO); }
-        else if (st == PS_CHARGE && s->parked[p]) { scopy(t, "LIMIT"); fg = th(R_WARN); }      /* waiting for room under a user limit */
+        else if (st == PS_IDLE && !s->run) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = th(R_INFO); }
         else if (st == PS_CHARGE) fmt_a2(t, cal_port_ma(s->i[p]));
+        else if (st == PS_BLEED) { t[0] = '-'; fmt_a2(t + 1, cal_port_mv(s->v[p]) / PORT_BLEED_OHM); }
         else scopy(t, NAME[st]);
         if (!count) pad(t, 6);                  /* wide enough to cover the unit of a count that was there */
     } else {
         st &= 7;
-        fg = th(R_DOT0 + st);
+        fg = s->parked[p] && st == PS_CHARGE ? th(R_WARN) : th(R_DOT0 + st);
         if (st == PS_FAULT && !s->blink) fg = bg;              /* errors blink */
         if (changed(e, fg)) lcd_fill(x + UI_DOT_X, y + UI_DOT_Y, UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    if (put(e, x + FLD[part].dx, y + FLD[part].dy, FLD[part].sy, fg, bg, t) && part == 1 && count) {
+    if (put(e, x + FLD[part].dx, y + FLD[part].dy, FLD[part].sy, fg, bg, t) && !s->ps && part == 1 && count) {
         ux = (uint8_t)(x + FLD[1].dx + slen(t) * 6);                       /* the unit follows the number, then background to the end of the cell */
-        lcd_text(ux, y + FLD[1].dy, "MAH", 0, 1, fg, bg);
+        lcd_text(ux, y + FLD[1].dy, RU_MAH_COMPACT, 0, 1, fg, bg);
         ux = (uint8_t)(ux + 12);
         if (ux < x + UI_BOX_W) lcd_fill(ux, y + FLD[1].dy, (uint8_t)(x + UI_BOX_W - ux), 8, bg);
     }
@@ -303,7 +345,7 @@ void ui_text_row(uint8_t row, const char *text, uint16_t color)
 
 /* Every REFRESH_EVERY-th step the element is redrawn even if it did not change: a glitch that corrupted a few pixels would
  * otherwise stay on screen forever (only changes are drawn). */
-#define REFRESH_EVERY 64         /* must not share a factor with NELEM (21 = 3 x 7), or only some elements would ever be refreshed */
+#define REFRESH_EVERY 64         /* coprime with NELEM so all elements get a forced refresh */
 static uint8_t XD refresh_div;
 
 void ui_main_step(const ui_state_t *s)

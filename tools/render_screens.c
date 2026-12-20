@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ui.h"
+#include "ru_text.h"
 #include "lcd.h"
 #include "font.h"
 #include "theme.h"
@@ -27,12 +28,20 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color)
         for (i = x; i < (unsigned)x + w && i < LCD_PX_W; i++) fb[j][i] = color;
 }
 
+void lcd_mono(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const CODE uint8_t *pixels, uint16_t fg, uint16_t bg)
+{
+    unsigned row, col, stride = (w + 7) / 8;
+    for (row = 0; row < h && y + row < LCD_PX_H; row++)
+        for (col = 0; col < w && x + col < LCD_PX_W; col++)
+            fb[y + row][x + col] = (pixels[row * stride + col / 8] & (0x80 >> (col % 8))) ? fg : bg;
+}
+
 void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg)
 {
-    static const uint8_t SMALL[9] = { 0x1F, 0x06, 0x1F,  0x1E, 0x05, 0x1E,  0x1F, 0x04, 0x1F };      /* M, A, H as in lcd.c */
+    static const uint8_t SMALL[9] = { 0x1F, 0x06, 0x1F,  0x1E, 0x05, 0x1E,  0x07, 0x04, 0x1F };      /* M, A, Cyrillic Ч as in lcd.c */
     if (!sx) {
         for (; *s; s++, x += 4) {
-            unsigned c = *s == 'M' ? 0 : *s == 'A' ? 3 : *s == 'H' ? 6 : 9, r, i;
+            unsigned c = *s == 'M' ? 0 : *s == 'A' ? 3 : (uint8_t)*s == 0xD7 ? 6 : 9, r, i;
             for (r = 0; r < 8; r++)
                 for (i = 0; i < 4; i++)
                     if (x + i < LCD_PX_W && y + r < LCD_PX_H) fb[y + r][x + i] = c < 9 && i && r >= 2 && r < 7 && ((SMALL[c + i - 1] >> (r - 2)) & 1) ? fg : bg;
@@ -42,11 +51,11 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
     for (; *s; s++, x += FONT_W * sx) {
         uint8_t c = (uint8_t)*s, r, i;
         if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
-        if (c < FONT_FIRST || c > FONT_LAST) c = ' ';
+        c = (uint8_t)FONT_INDEX(c);
         for (r = 0; r < FONT_H_PX * sy; r++)
             for (i = 0; i < FONT_W * sx; i++) {
                 uint8_t col = i / sx, k = r / sy;
-                int on = col < 5 && k < 7 && ((font5x7[(c - FONT_FIRST) * 5 + col] >> k) & 1);
+                int on = col < 5 && k < 7 && ((font5x7[c * 5 + col] >> k) & 1);
                 if (x + i < LCD_PX_W && y + r < LCD_PX_H) fb[y + r][x + i] = on ? fg : bg;
             }
     }
@@ -96,7 +105,7 @@ static void draw_main(const ui_state_t *s)
 {
     uint8_t i;
     ui_main_init();
-    for (i = 0; i < 3 + NPORTS * 3 + 3; i++) ui_main_step(s);
+    for (i = 0; i < UI_MAIN_STEPS; i++) ui_main_step(s);
 }
 
 static ui_state_t idle_state(void)
@@ -111,6 +120,8 @@ static ui_state_t charging_state(void)
 {
     ui_state_t s = base();
     s.run = 1;
+    s.input_ma = 1270;
+    s.board_warm = 1;
     cell(&s, 0, PS_CHARGE, 3780, 600); s.want[0] = iu(600);
     cell(&s, 1, PS_CHARGE, 4090, 300); s.want[1] = iu(600);
     cell(&s, 2, PS_IDLE, 0, 0);
@@ -203,13 +214,13 @@ int main(int argc, char **argv)
     th_set(settings.theme);
 
     ui_splash(); save("splash");
-    ui_message(R_WAIT, "INPUT LOW", "CHECK THE SUPPLY", "4.52V", 0); save("input_low");
+    ui_message(R_WAIT, RU_INPUT_LOW, RU_CHECK_SUPPLY, "4.52V", 0); save("input_low");
     th_set(settings.theme);
 
     s = idle_state(); draw_main(&s); save("main_idle");
     s = charging_state(); draw_main(&s); save("main_charging");
-    s.slot = 1; draw_main(&s); save("main_charging_target");
-    s.slot = 5; s.mah[0] = 123; s.mah[1] = 999; s.mah[3] = 35; s.mah[4] = -12; s.mah[5] = -123;
+    s.show_mah = 1; draw_main(&s); save("main_charging_target");
+    s.mah[0] = 123; s.mah[1] = 999; s.mah[3] = 35; s.mah[4] = -12; s.mah[5] = -123;
     draw_main(&s); save("main_counts");
     s = charging_state();
     s.state[1] = PS_CHARGE; s.parked[1] = 1; s.i[1] = 0;

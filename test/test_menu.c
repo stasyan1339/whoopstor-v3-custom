@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "menu.h"
+#include "font.h"
+#include "ru_text.h"
 #include "input.h"
 #include "cal.h"
 #include "limits.h"
@@ -36,8 +38,8 @@ enum { C_CHARGE, C_LIMITS, C_PREFS, C_DIAG };
 static void t_nav(void)
 {
     fresh(0);
-    CHECK(has(menu_text(0), "MENU") && has(menu_text(0), "1/4") && has(menu_text(0), "HOLD:SAVE"));
-    CHECK(has(menu_text(1), "CHARGING") && has(menu_text(2), "LIMITS") && has(menu_text(3), "PREFERENCES") && has(menu_text(4), "DIAGNOSTICS"));
+    CHECK(has(menu_text(0), RU_MENU) && has(menu_text(0), "1/4") && has(menu_text(0), RU_HOLD_SAVE));
+    CHECK(has(menu_text(1), RU_CHARGE) && has(menu_text(2), RU_LIMITS) && has(menu_text(3), RU_PREFERENCES) && has(menu_text(4), RU_DIAGNOSTICS));
     CHECK(menu_text(1)[0] == '>' && menu_text(2)[0] == ' ' && menu_text(5)[0] == ' ');
     menu_event(LEFT_SHORT);                                   /* up from the first category: wraps to the last */
     CHECK(has(menu_text(0), "4/4") && menu_text(4)[0] == '>');
@@ -47,18 +49,18 @@ static void t_nav(void)
 
     fresh(0);
     CHECK(menu_event(OK) == MA_CHANGED);                      /* open CHARGING */
-    CHECK(has(menu_text(0), "CHARGING") && has(menu_text(0), "1/2") && has(menu_text(0), "HOLD:BACK"));
-    CHECK(has(menu_text(1), "VOLTAGE") && has(menu_text(2), "CURRENT") && menu_text(3)[0] == 0x20 && !has(menu_text(3), "M"));
+    CHECK(has(menu_text(0), RU_CHARGE) && has(menu_text(0), "1/2") && has(menu_text(0), RU_HOLD_BACK_SHORT));
+    CHECK(has(menu_text(1), RU_VOLTAGE) && has(menu_text(2), RU_CURRENT) && menu_text(3)[0] == 0x20 && !has(menu_text(3), "M"));
     menu_event(LEFT_SHORT); CHECK(has(menu_text(0), "2/2"));  /* wraps inside the category too */
     CHECK(menu_event(BACK) == MA_CHANGED);                    /* back to the categories, the cursor on CHARGING */
-    CHECK(has(menu_text(0), "MENU") && has(menu_text(0), "1/4") && menu_text(1)[0] == '>');
+    CHECK(has(menu_text(0), RU_MENU) && has(menu_text(0), "1/4") && menu_text(1)[0] == '>');
     CHECK(menu_event(BACK) == MA_EXIT);                       /* BACK at the top closes the menu */
 
     fresh(0); go(C_LIMITS, 0);
-    CHECK(has(menu_text(0), "LIMITS") && has(menu_text(0), "1/4"));
-    CHECK(has(menu_text(1), "MAX IN AMPS") && has(menu_text(2), "MIN IN VOLTS") && has(menu_text(3), "BELOW MIN") && has(menu_text(4), "REGULATION"));
+    CHECK(has(menu_text(0), RU_LIMITS) && has(menu_text(0), "1/4"));
+    CHECK(has(menu_text(1), RU_MAX_IN) && has(menu_text(2), RU_MIN_IN) && has(menu_text(3), RU_BELOW_MIN) && has(menu_text(4), RU_PRIORITY));
     fresh(0); go(C_PREFS, 0);
-    CHECK(has(menu_text(1), "SOUND") && has(menu_text(2), "THEME") && has(menu_text(3), "DISABLE USB POWER") && has(menu_text(3), "NO") && has(menu_text(0), "1/3"));
+    CHECK(has(menu_text(1), RU_SOUND) && has(menu_text(2), RU_THEME) && has(menu_text(3), RU_DISABLE_USB) && has(menu_text(3), RU_NO) && has(menu_text(0), "1/3"));
     menu_event(BACK); CHECK(menu_text(3)[0] == '>');          /* the cursor returns to the category it came from */
     fresh(0); down(C_DIAG);
     CHECK(menu_event(OK) == MA_DIAG);
@@ -74,7 +76,7 @@ static void t_edit(void)
     CHECK(settings.volt == 2 && has(menu_text(1), "3.80V"));                         /* live */
     less(1); CHECK(settings.volt == 1);
     cancel();                                                                      /* cancel: back to what it was, still in the category */
-    CHECK(settings.volt == 0 && !menu_editing() && has(menu_text(0), "CHARGING"));
+    CHECK(settings.volt == 0 && !menu_editing() && has(menu_text(0), RU_CHARGE));
     edit(); more(1); confirm();                                                    /* confirm */
     CHECK(settings.volt == 1 && !menu_editing());
     edit(); less(3);
@@ -94,7 +96,7 @@ static void t_locked(void)
 {
     fresh(1); go(C_CHARGE, 0);
     CHECK(menu_event(OK) == MA_LOCKED && !menu_editing());                         /* voltage */
-    CHECK(has(menu_text(9), "LOCKED"));
+    CHECK(has(menu_text(9), RU_LOCKED_CHARGING));
     down(1); CHECK(menu_event(OK) == MA_LOCKED);                                   /* current */
     menu_event(BACK);
     down(1); menu_event(OK);                                                       /* limits can change while charging */
@@ -104,10 +106,10 @@ static void t_locked(void)
     confirm();
     menu_event(BACK); down(1); menu_event(OK);                                     /* sound and theme too */
     CHECK(menu_event(OK) == MA_CHANGED && menu_editing());
-    less(1); CHECK(settings.sound == 0 && has(menu_text(1), "OFF"));
+    less(1); CHECK(settings.sound == 0 && has(menu_text(1), RU_OFF));
     confirm();
     down(1); CHECK(menu_event(OK) == MA_CHANGED);
-    more(1); CHECK(settings.theme == TH_CALM && has(menu_text(2), "CALM"));
+    more(1); CHECK(settings.theme == TH_CALM && has(menu_text(2), RU_CALM));
     confirm();
     down(1); CHECK(menu_event(OK) == MA_LOCKED && settings.usb_off == 0);          /* DISABLE USB POWER: not while charging */
 }
@@ -139,15 +141,15 @@ static void t_limits(void)
     less(1); CHECK(settings.vmin == VMIN_MAX - 1 && has(menu_text(2), "24.5V"));
     cancel();
     down(1); edit();                                                               /* BELOW MIN: limit smoothly or stop the run */
-    CHECK(settings.vcut == 0 && has(menu_text(3), "LIMIT"));
-    more(1); CHECK(settings.vcut == 1 && has(menu_text(3), "STOP RUN"));
+    CHECK(settings.vcut == 0 && has(menu_text(3), RU_LIMIT));
+    more(1); CHECK(settings.vcut == 1 && has(menu_text(3), RU_STOP));
     more(1); CHECK(settings.vcut == 1);                                              /* two values only */
     less(1); CHECK(settings.vcut == 0);
     confirm();
     down(1); edit();                                                               /* REGULATION, one setting for both limits */
     for (n = 0; n < LM_NMODES + 3; n++) more(1);
-    CHECK(settings.lmode == LM_BY_VHIGH && has(menu_text(4), "HIGH V FIRST"));
-    less(3); CHECK(settings.lmode == LM_EQUAL && has(menu_text(4), "EQUAL"));
+    CHECK(settings.lmode == LM_BY_VHIGH && has(menu_text(4), RU_HIGH_V_FIRST));
+    less(3); CHECK(settings.lmode == LM_EQUAL && has(menu_text(4), RU_EQUAL));
     confirm();
 }
 
@@ -155,10 +157,10 @@ static void t_theme(void)
 {
     int n;
     fresh(0); go(C_PREFS, 1);                                                      /* THEME */
-    CHECK(has(menu_text(2), "THEME") && has(menu_text(2), "CLASSIC"));
+    CHECK(has(menu_text(2), RU_THEME) && has(menu_text(2), RU_CLASSIC));
     edit();
     for (n = 0; n < TH_COUNT + 2; n++) more(1);
-    CHECK(settings.theme == TH_COUNT - 1 && has(menu_text(2), "HIGH CONTRAST"));
+    CHECK(settings.theme == TH_COUNT - 1 && has(menu_text(2), RU_CONTRAST));
     less(1); CHECK(settings.theme == TH_CONTRAST - 1);
     cancel(); CHECK(settings.theme == TH_CLASSIC);
 }
@@ -166,9 +168,9 @@ static void t_theme(void)
 static void t_usb(void)
 {
     fresh(0); go(C_PREFS, 2);                                                      /* DISABLE USB POWER */
-    CHECK(has(menu_text(3), "DISABLE USB POWER") && has(menu_text(3), "NO") && settings.usb_off == 0);
+    CHECK(has(menu_text(3), RU_DISABLE_USB) && has(menu_text(3), RU_NO) && settings.usb_off == 0);
     edit();
-    more(1); CHECK(settings.usb_off == 1 && has(menu_text(3), "YES"));
+    more(1); CHECK(settings.usb_off == 1 && has(menu_text(3), RU_YES));
     more(1); CHECK(settings.usb_off == 1);                                         /* two choices only */
     cancel(); CHECK(settings.usb_off == 0);
     edit(); more(1); confirm(); CHECK(settings.usb_off == 1);
@@ -180,7 +182,7 @@ static void check_rows(void)
     for (k = 0; k < MENU_ROWS; k++) {
         const char *t = menu_text((uint8_t)k);
         int n = 0, bad = 0;
-        while (t[n]) { if (t[n] < 32 || t[n] > 126) bad = 1; n++; }
+        while (t[n]) { if (t[n] != ' ' && !FONT_INDEX((uint8_t)t[n])) bad = 1; n++; }
         CHECK(n == ROW_COLS && !bad);
     }
 }
@@ -193,12 +195,12 @@ static void t_rows(void)
         for (i = 0; i < 4; i++) { fresh(0); go(c, i); check_rows(); edit(); check_rows(); }
     }
     fresh(0);
-    CHECK(has(menu_text(9), "< UP") && has(menu_text(9), "DOWN >") && has(menu_text(9), "BOTH = OPEN"));      /* cues in the corners */
+    CHECK(has(menu_text(9), RU_UP_ARROW) && has(menu_text(9), RU_DOWN_ARROW) && has(menu_text(9), RU_BOTH_OPEN));      /* cues in the corners */
     CHECK(menu_text(9)[0] == '<' && menu_text(9)[ROW_COLS - 1] == '>');
     go(C_CHARGE, 0);
-    CHECK(has(menu_text(9), "BOTH = EDIT"));
+    CHECK(has(menu_text(9), RU_BOTH_EDIT));
     edit();
-    CHECK(has(menu_text(9), "< -") && has(menu_text(9), "+ >") && has(menu_text(9), "BOTH OK HOLD:UNDO") && menu_text(1)[0] == '*');
+    CHECK(has(menu_text(9), "< -") && has(menu_text(9), "+ >") && has(menu_text(9), RU_EDIT_KEYS) && menu_text(1)[0] == '*');
     cancel();
 }
 

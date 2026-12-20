@@ -118,17 +118,47 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color)
     CS = 1;
 }
 
-/* the small letters, a column per byte, bit 0 = the top of five rows: M, A, H */
-static const CODE uint8_t SMALL[9] = { 0x1F, 0x06, 0x1F,  0x1E, 0x05, 0x1E,  0x1F, 0x04, 0x1F };
+void lcd_mono(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const CODE uint8_t *pixels, uint16_t fg, uint16_t bg) REENT
+{
+    uint8_t row, col, bits;
+    uint8_t fg_hi = fg >> 8, fg_lo = (uint8_t)fg;
+    uint8_t bg_hi = bg >> 8, bg_lo = (uint8_t)bg;
+
+    window(x, y, w, h);
+    for (row = 0; row < h; row++) {
+        bits = 0;
+        for (col = 0; col < w; col++) {
+            if (!(col & 7)) bits = *pixels++;
+            if (bits & 0x80) { tx(fg_hi); tx(fg_lo); }
+            else { tx(bg_hi); tx(bg_lo); }
+            bits <<= 1;
+        }
+    }
+    CS = 1;
+}
+
+/* The compact unit for milliamp-hours: M, A, Cyrillic Ч (0xD7). */
+static const CODE uint8_t SMALL[9] = { 0x1F, 0x06, 0x1F,  0x1E, 0x05, 0x1E,  0x07, 0x04, 0x1F };
+
+/* Keep the glyph lookup's temporaries off the direct RAM used by the pixel loop. */
+static void glyph_columns(uint8_t c, uint8_t XD *columns) REENT
+{
+    const CODE uint8_t *glyph;
+    uint8_t i;
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+    glyph = font5x7 + (uint8_t)FONT_INDEX(c) * 5u;
+    for (i = 0; i < 5; i++) columns[i] = glyph[i];
+}
 
 void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg)
 {
-    uint8_t col[5], c, r, i, j, k, rows = FONT_H_PX * sy, cols = FONT_W * sx;
+    static uint8_t XD col[5];
+    uint8_t c, r, i, j, k, rows = FONT_H_PX * sy, cols = FONT_W * sx;
     uint8_t fh = fg >> 8, fl = fg & 0xFF, bh = bg >> 8, bl = bg & 0xFF;
 
     if (!sx) {
         for (; *s; s++, x += 4) {
-            c = *s == 'M' ? 0 : *s == 'A' ? 3 : *s == 'H' ? 6 : 9;
+            c = *s == 'M' ? 0 : *s == 'A' ? 3 : (uint8_t)*s == 0xD7 ? 6 : 9;
             window(x, y, 4, 8);
             for (r = 0; r < 8; r++)
                 for (i = 0; i < 4; i++) {
@@ -140,10 +170,7 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
         return;
     }
     for (; *s; s++, x += cols) {
-        c = (uint8_t)*s;
-        if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
-        if (c < FONT_FIRST || c > FONT_LAST) c = ' ';
-        for (i = 0; i < 5; i++) col[i] = font5x7[(uint8_t)(c - FONT_FIRST) * 5 + i];
+        glyph_columns((uint8_t)*s, col);
         window(x, y, cols, rows);
         for (r = 0; r < rows; r++) {
             k = r / sy;

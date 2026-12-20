@@ -1,4 +1,5 @@
 #include "cond.h"
+#include "ru_text.h"
 #include "ui.h"
 #include "theme.h"
 #include "hal.h"
@@ -30,14 +31,14 @@ static void draw(uint8_t c)
 {
     numbers(c);
     switch (c) {
-    case SF_VCC_HIGH:  ui_message(R_BAD, "VCC HIGH", "OVER 5.0V, POWER CYCLE", v1, 0); break;
-    case SF_RAIL_OVER: ui_message(R_BAD, "RAIL OVERVOLTAGE", "ADC FULL, POWER CYCLE", v1, 0); break;
-    case SF_NO_RAIL:   ui_message(R_BAD, "NO RAIL", "NOT UP, POWER CYCLE", v1, 0); break;
-    case SF_TEST:      ui_message(R_BAD, "RAIL TEST FAIL", "POWER CYCLE", v1, v2); break;
-    case STOP_VIN:     ui_message(R_WAIT, "INPUT LOW", settings.usb_off ? "USB POWER OFF, USE XT60" : "CHECK THE SUPPLY", v1, 0); break;
-    case STOP_VCC:     ui_message(R_WAIT, "VCC LOW", "TRY ANOTHER SUPPLY", v1, 0); break;
-    case STOP_RAIL:    ui_message(R_WAIT, "RAIL OUT OF RANGE", "WAITING TO RECOVER", v1, 0); break;
-    case C_TESTING:    ui_message(R_WAIT, "RAIL TEST", "FAILED, TRYING AGAIN", v1, v2); break;
+    case SF_VCC_HIGH:  ui_message(R_BAD, RU_VCC_HIGH, RU_OVER_5, v1, 0); break;
+    case SF_RAIL_OVER: ui_message(R_BAD, RU_RAIL_HIGH, RU_ADC_FULL, v1, 0); break;
+    case SF_NO_RAIL:   ui_message(R_BAD, RU_NO_RAIL, RU_NO_RAIL_REBOOT, v1, 0); break;
+    case SF_TEST:      ui_message(R_BAD, RU_RAIL_TEST_FAIL, RU_REBOOT, v1, v2); break;
+    case STOP_VIN:     ui_message(R_WAIT, RU_INPUT_LOW, settings.usb_off ? RU_USE_XT60 : RU_CHECK_SUPPLY, v1, 0); break;
+    case STOP_VCC:     ui_message(R_WAIT, RU_VCC_LOW, RU_OTHER_SUPPLY, v1, 0); break;
+    case STOP_RAIL:    ui_message(R_WAIT, RU_RAIL_RANGE, RU_WAIT_RECOVER, v1, 0); break;
+    case C_TESTING:    ui_message(R_WAIT, RU_RAIL_TEST, RU_RETRY_TEST, v1, v2); break;
     }
 }
 

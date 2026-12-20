@@ -7,6 +7,7 @@
 typedef struct {
     uint8_t  run, volt, iset;
     uint16_t vin;                         /* filtered ADC7 */
+    uint16_t input_ma;                    /* combined port load referred to the input */
     uint16_t tgt;                         /* target voltage, vu */
     uint8_t  state[NPORTS];               /* PS_* */
     uint16_t v[NPORTS], i[NPORTS];        /* filtered readings: vu / iu */
@@ -17,14 +18,17 @@ typedef struct {
     uint8_t  set[NPORTS];                 /* each port's value (portset.h): PV_OFF, PV_AUTO, else its own current (iu) */
     uint8_t  want[NPORTS];                /* the current each port charges at, or would (iu) */
     int16_t  mah[NPORTS];                 /* each port's net charge since it started (mAh, discharge negative); 0 = nothing to show */
-    uint8_t  slot;                        /* 0..11, one per second: a port cell shows its items in turn, each for one slot (see element()) */
-    uint8_t  view;                        /* charging: 0 = the items take turns, 1 current, 2 target, 3 mAh */
+    uint8_t  show_mah;                    /* the mAh half of the port display cycle */
+    uint8_t  board_warm;                  /* the board sensor has crossed the fan threshold */
     uint8_t  tphase;                      /* 1: the input box says USB OFF instead of the voltage (1 s in 4) */
     uint8_t  ps;                          /* 0: main screen; port settings mode: 1 selecting, 2 editing */
     uint8_t  sel, locked;                 /* port settings: the selected port; charging, nothing can be edited */
 } ui_state_t;
 
+#define UI_MAIN_STEPS (5 + NPORTS * 3)    /* three header values, two sublines and three elements per port */
+
 void ui_splash(void);
+void ui_splash_frame(uint8_t frame);      /* redraw only the lettering at the given phase of the pulse */
 /* full-screen message: the title (1x2, in the colour of role), a line under it (1x1) and up to two more lines (big 2x2, small 1x1); 0 = none */
 void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small);
 void ui_message_big(const char *big);     /* only the big line of the message on the screen, again (a number that changes) */

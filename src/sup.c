@@ -1,4 +1,5 @@
 #include "sup.h"
+#include "ru_text.h"
 #include "cal.h"
 
 #define VU(mv)           ((uint16_t)((mv) * 4096UL / 4500))     /* mV -> vu (1 vu = 4.5 V / 4096) */
@@ -24,7 +25,7 @@ uint16_t sup_target(uint8_t volt)   { return TGT[volt < NVOLTS ? volt : 0]; }
 uint16_t sup_setpoint(uint8_t volt) { return sup_target(volt) + RAIL_ABOVE_TARGET; }
 const char *sup_volt_name(uint8_t volt)
 {
-    static const char *const NAME[NVOLTS] = { "4.20V", "4.35V", "3.80V STOR", "3.85V STOR" };
+    static const char *const NAME[NVOLTS] = { "4.20V", "4.35V", RU_STORE_380, RU_STORE_385 };
     return NAME[volt < NVOLTS ? volt : 0];
 }
 

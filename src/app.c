@@ -1,4 +1,5 @@
 #include "app.h"
+#include "ru_text.h"
 #include "usb.h"
 #include "dbgscr.h"
 #include "board.h"
@@ -25,6 +26,8 @@
 #include "cond.h"
 
 #define BOOT_RAIL_PASSES 150      /* the rail is brought up under the regulator for this many 2 ms steps before the display starts */
+#define SPLASH_MS        2000
+#define SPLASH_FRAME_MS  50
 #define TEST_TRIES       3        /* the rail self-test: failed this many times with the rail up, it is fatal */
 #define SELFTEST_TOL1    70       /* phase 1 (servo to the 3.80 V target) must land within this many counts of it ... */
 #define SELFTEST_TOL2    80       /* ... phase 2 (servo to the 4.35 V target) within this many */
@@ -32,11 +35,11 @@
 #define LCD_RECONFIG_PASSES 222   /* ~1 s */
 
 static uint8_t  XD rail_hold, run, strap, stop_reason, alarm_ui;   /* alarm_ui: the STOP_* reason the display shows, 0 = none */
-static uint8_t  XD view;                         /* the small line of the port cells while charging (ui.h): 0 = the items take turns */
-static uint32_t XD view_at;                      /* ms: a tap picked it; it goes back to 0 after VIEW_MS */
+static uint8_t  XD show_mah;                     /* port display phase during a run */
+static uint32_t XD status_at;                    /* time of the next current / mAh switch */
 static uint32_t XD save_at;                      /* ms: a main-screen change is saved then (0 = nothing to save) */
 #define SAVE_DELAY_MS 1500                       /* after the last tap: stepping through values writes the flash once */
-#define VIEW_MS 15000                            /* after the last tap on the right button while charging, the cells go back to showing all items in turn */
+#define STATUS_MS 2000                           /* display each port value for two seconds during a run */
 static int16_t  XD rail_duty;
 static uint16_t XD bg_ref;                     /* slow baseline of the bandgap count: a jump away from it = a supply glitch */
 static uint8_t  XD lcd_cnt, bg_quiet;
@@ -125,6 +128,7 @@ static uint8_t selftest(void)
 void app_boot(void)
 {
     uint8_t n;
+    static uint16_t XD splash_ms, splash_start;
 
     cfg_load();                                      /* flash reads are safe before anything is powered */
     th_set(settings.theme); apply_limits();
@@ -156,7 +160,12 @@ void app_boot(void)
     lcd_init();
     ui_splash();
     buzz_play(PAT_BOOT);
-    hal_delay_ms(1000);
+    splash_start = (uint16_t)hal_ms();
+    for (splash_ms = SPLASH_FRAME_MS; splash_ms < SPLASH_MS; splash_ms += SPLASH_FRAME_MS) {
+        while ((uint16_t)((uint16_t)hal_ms() - splash_start) < splash_ms) ;
+        ui_splash_frame((uint8_t)(splash_ms / SPLASH_FRAME_MS));
+    }
+    while ((uint16_t)((uint16_t)hal_ms() - splash_start) < SPLASH_MS) ;
 
     sup_reset();
 
@@ -181,6 +190,7 @@ static uint8_t start_run(void)
     if (save_at) save_main();
     if (run || sout.stop != STOP_NONE || fatal_code || !test_ok) return 0;
     run = 1; stop_reason = 0; chg_init(); lim_reset();
+    show_mah = 0; status_at = hal_ms() + STATUS_MS;
     return 1;
 }
 
@@ -188,7 +198,7 @@ static uint8_t start_run(void)
 static void show(uint8_t s)
 {
     screen = s; text_row = 0;
-    if (s == SCR_DEV) ui_message(R_BAD, "DEV MODE", "HOLD BOTH KEYS TO EXIT", 0, 0);
+    if (s == SCR_DEV) ui_message(R_BAD, RU_DEV_MODE, RU_HOLD_EXIT, 0, 0);
     else ui_text_enter();
 }
 
@@ -333,10 +343,7 @@ static void handle_buttons(void)
         case EV_OK: menu_enter(); buzz_play(PAT_KEY); break;
         case EV_B2_LONG: ports_enter(); buzz_play(PAT_KEY); break;
         case EV_B2:
-            if (run) {                                   /* charging: the line under the voltage shows one item: current, target, mAh; the items take turns again after VIEW_MS */
-                view = (uint8_t)(view % 3 + 1); view_at = hal_ms();
-                buzz_play(PAT_KEY);
-            } else {                                  /* no voltage change while charging */
+            if (!run) {
                 settings.volt = (uint8_t)((settings.volt + 1) % NVOLTS);
                 buzz_play(PAT_KEY);
                 save_later();
@@ -468,13 +475,19 @@ static void charge_pass(void)
 /* what the main screen shows (ui.h) */
 static void ui_fill(void)
 {
+    static uint32_t XD now;
     uint8_t k;
     ui.run = run; ui.volt = settings.volt; ui.iset = settings.cur; ui.vin = sin.vin; ui.tgt = cin.tgt; ui.alarm = alarm_ui == STOP_VLIM ? STOP_VLIM : STOP_NONE;      /* the others are screens of their own */
-    ui.blink = (uint8_t)((hal_ms() >> 9) & 1);
-    ui.tphase = (uint8_t)(((hal_ms() >> 10) & 3) == 3);
-    if (!run || (int32_t)(hal_ms() - view_at) >= VIEW_MS) view = 0;
-    ui.view = view;
-    ui.slot = (uint8_t)((uint16_t)(hal_ms() >> 10) % 12);            /* 12 = 2 x 3 x 2: a tile with 2, 3 or 4 items gives each the same turns */
+    now = hal_ms();
+    ui.blink = (uint8_t)((now >> 9) & 1);
+    ui.tphase = (uint8_t)(((now >> 10) & 3) == 3);
+    if (run && (int32_t)(now - status_at) >= 0) {
+        status_at += STATUS_MS;
+        show_mah ^= 1;
+    }
+    ui.show_mah = run ? show_mah : (uint8_t)((now >> 10) & 1);
+    ui.input_ma = lim_out.est_ma;
+    ui.board_warm = sout.fan;
     ui.usb_off = settings.usb_off;
     ui.ps = screen != SCR_PORTS ? 0 : portset_editing() ? 2 : 1; ui.sel = portset_port(); ui.locked = portset_locked();
     for (k = 0; k < NPORTS; k++) {

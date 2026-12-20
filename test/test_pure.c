@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "cal.h"
+#include "font.h"
+#include "layout.h"
+#include "ru_text.h"
 #include "ctl.h"
 #include "fmt.h"
 #include "cfg.h"
@@ -288,19 +291,25 @@ static void t_dbg(void)
     settings.volt = 1; settings.cur = 21;
     dbg_view.ms = 123456; dbg_view.fan = 1;
     CHECK(dbg_vcc_mv(1073) == 4543); CHECK(dbg_vcc_mv(976) == 4994); CHECK(dbg_vcc_mv(1219) == 3999); CHECK(dbg_vcc_mv(0) == 0);
-    CHECK(!strncmp(dbg_text(1, 1), "BANDGAP 1073 counts", 19));
-    CHECK(!strncmp(dbg_text(1, 2), "VCC 4.543V", 10));
-    CHECK(!strncmp(dbg_text(1, 3), "VIN  766  5.042V", 16));                            /* raw count, corrected volts */
-    CHECK(!strncmp(dbg_text(1, 4), "RAIL 3975  4.362V", 17));
-    CHECK(!strncmp(dbg_text(1, 5), "RAIL PWM 187/400", 16));
-    CHECK(!strncmp(dbg_text(1, 6), "ADC0 (THERM) 2345", 17));
-    CHECK(!strncmp(dbg_text(1, 7), "FAN P0.7  ON", 12));
-    CHECK(!strncmp(dbg_text(1, 9), "UPTIME 123 s", 12));
-    CHECK(!strncmp(dbg_text(2, 4), "P4 3970 4.357", 13));
-    CHECK(!strncmp(dbg_text(3, 4), "P4  22  308 D345 CHARGE", 23));
-    CHECK(!strncmp(dbg_text(4, 1), "RUN 0  VOLT 1 4.35V", 19));
-    CHECK(!strncmp(dbg_text(4, 2), "SET 21  300mA", 13));
-    CHECK(!strncmp(dbg_text(4, 6), "PORT STATE 000200", 17));
+    CHECK(!strncmp(dbg_text(1, 1), RU_REFERENCE_ADC "1073" RU_COUNTS, sizeof(RU_REFERENCE_ADC "1073" RU_COUNTS) - 1));
+    CHECK(!strncmp(dbg_text(1, 2), "VCC 4.543V", sizeof("VCC 4.543V") - 1));
+    CHECK(!strncmp(dbg_text(1, 3), RU_INPUT_PREFIX " 766  5.042V", sizeof(RU_INPUT_PREFIX " 766  5.042V") - 1));                            /* raw count, corrected volts */
+    CHECK(!strncmp(dbg_text(1, 4), RU_RAIL_PREFIX "3975  4.362V", sizeof(RU_RAIL_PREFIX "3975  4.362V") - 1));
+    CHECK(!strncmp(dbg_text(1, 5), RU_RAIL_PWM "187/400", sizeof(RU_RAIL_PWM "187/400") - 1));
+    CHECK(!strncmp(dbg_text(1, 6), RU_THERM_ADC "2345", sizeof(RU_THERM_ADC "2345") - 1));
+    CHECK(!strncmp(dbg_text(1, 7), RU_FAN_PIN RU_ON, sizeof(RU_FAN_PIN RU_ON) - 1));
+    CHECK(!strncmp(dbg_text(1, 9), RU_UPTIME "123" RU_SECONDS, sizeof(RU_UPTIME "123" RU_SECONDS) - 1));
+    CHECK(!strncmp(dbg_text(2, 2), RU_PORT_LETTER "1   0.00V  0.000V", sizeof(RU_PORT_LETTER "1   0.00V  0.000V") - 1));
+    CHECK(!strncmp(dbg_text(2, 5), RU_PORT_LETTER "4   4.36V  4.357V   3970", sizeof(RU_PORT_LETTER "4   4.36V  4.357V   3970") - 1));
+    CHECK(!strncmp(dbg_text(2, 7), RU_PORT_LETTER "6", sizeof(RU_PORT_LETTER "6") - 1));
+    CHECK(!strncmp(dbg_text(2, 8), RU_COMPARE_DMM, sizeof RU_COMPARE_DMM - 1));
+    dbg_view.run = 1;
+    CHECK(!strncmp(dbg_text(2, 8), RU_STOP_TO_COMPARE, sizeof RU_STOP_TO_COMPARE - 1));
+    dbg_view.run = 0;
+    CHECK(!strncmp(dbg_text(3, 4), RU_PORT_LETTER "4  22  308" RU_PWM_SHORT "345 " RU_CHARGE, sizeof(RU_PORT_LETTER "4  22  308" RU_PWM_SHORT "345 " RU_CHARGE) - 1));
+    CHECK(!strncmp(dbg_text(4, 1), RU_RUN_PREFIX "0" RU_MODE_PREFIX "1 4.35V", sizeof(RU_RUN_PREFIX "0" RU_MODE_PREFIX "1 4.35V") - 1));
+    CHECK(!strncmp(dbg_text(4, 2), RU_SET_PREFIX "21  300" RU_MA, sizeof(RU_SET_PREFIX "21  300" RU_MA) - 1));
+    CHECK(!strncmp(dbg_text(4, 6), RU_PORT_STATE "000200", sizeof(RU_PORT_STATE "000200") - 1));
     dbg_view.adc[10] = 1234; dbg_view.adc[15] = 1073;
     CHECK(!strncmp(dbg_text(5, 4), "A9:  22 A10:1234 A11:   0", 25));
     CHECK(!strncmp(dbg_text(5, 6), "A15:1073", 8));
@@ -308,7 +317,7 @@ static void t_dbg(void)
     for (k = 0; k < DBG_PAGES * DBG_ROWS; k++) {
         const char *t = dbg_text((uint8_t)(1 + k / DBG_ROWS), (uint8_t)(k % DBG_ROWS));
         int n = 0, bad = 0;
-        while (t[n]) { if (t[n] < 32 || t[n] > 126) bad = 1; n++; }
+        while (t[n]) { if (t[n] != ' ' && !FONT_INDEX((uint8_t)t[n])) bad = 1; n++; }
         CHECK(n == DBG_COLS && !bad);
     }
     CHECK(!strncmp(dbg_text(1, 0), "1/6 ", 4) && !strncmp(dbg_text(6, 0), "6/6 ", 4));
@@ -317,14 +326,14 @@ static void t_dbg(void)
 /* a theme changes colours only: text must be readable on every background it is drawn on, the meaning colours must stay distinct */
 static void t_theme(void)
 {
-    uint8_t t, k;
+    uint8_t t;
     for (t = 0; t < TH_COUNT; t++) {
         th_set(t);
         CHECK(th_get() == t);
         CHECK(th(R_TEXT) != th(R_BG) && th(R_TEXT) != th(R_BOX) && th(R_VOLT) != th(R_BOX) && th(R_DIM) != th(R_BOX));
         CHECK(th(R_RUN) != th(R_BOX) && th(R_BOX) != th(R_BG));
         CHECK(th(R_GOOD) != th(R_BAD) && th(R_WARN) != th(R_BAD) && th(R_GOOD) != th(R_WARN) && th(R_INFO) != th(R_BAD));
-        for (k = 0; k < 6; k++) CHECK(th(R_BADGE0 + k) != th(R_BG));       /* the badge digit is drawn in the background colour */
+        CHECK(UI_C_PORT_NUM != th(R_BOX));                               /* the neutral digit contrasts with the cell */
         CHECK(th(R_FULLTX) != th(R_FULL) && th(R_FULL) != th(R_BOX) && th(R_FULL) != th(R_BG));     /* a full cell stands out, its text reads */
         CHECK(th(R_DOT0 + PS_FULL) == th(R_FULLTX));                       /* the dot on a full cell is drawn like its text */
         CHECK(th(R_DOT0) == th(R_BOX));                                    /* an idle port's dot disappears into the cell */

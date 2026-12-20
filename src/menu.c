@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "ru_text.h"
 #include "input.h"
 #include "cal.h"
 #include "fmt.h"
@@ -15,8 +16,8 @@ static uint8_t XD level, cat, cursor, editing, backup, running;      /* level 0:
 static char XD rowtxt[ROW_COLS + 1];
 static char XD tmp[12];
 
-static const char *const CAT_LABEL[NCATS] = { "CHARGING", "LIMITS", "PREFERENCES", "DIAGNOSTICS" };
-static const char *const LABEL[NITEMS] = { "VOLTAGE", "CURRENT", "MAX IN AMPS", "MIN IN VOLTS", "BELOW MIN", "REGULATION", "SOUND", "THEME", "DISABLE USB POWER" };
+static const char *const CAT_LABEL[NCATS] = { RU_CHARGE, RU_LIMITS, RU_PREFERENCES, RU_DIAGNOSTICS };
+static const char *const LABEL[NITEMS] = { RU_VOLTAGE, RU_CURRENT, RU_MAX_IN, RU_MIN_IN, RU_BELOW_MIN, RU_PRIORITY, RU_SOUND, RU_THEME, RU_DISABLE_USB };
 
 /* the setting each item edits, and the largest value of the plain choices (the current and the two limits step by their own rules) */
 static uint8_t XD *const CODE SLOT[NITEMS] = { &settings.volt, &settings.cur, &settings.ilim, &settings.vmin, &settings.vcut, &settings.lmode, &settings.sound, &settings.theme, &settings.usb_off };
@@ -83,16 +84,16 @@ static void value(uint8_t it)
     switch (it) {
     case IT_VOLT:    s = sup_volt_name(v); break;
     case IT_CURRENT: fmt_a1(tmp, cal_set_to_ma(v)); break;
-    case IT_SOUND:   s = v ? "ON" : "OFF"; break;
+    case IT_SOUND:   s = v ? RU_ON : RU_OFF; break;
     case IT_THEME:   s = th_name(v); break;
-    case IT_USBOFF:  s = v ? "YES" : "NO"; break;
-    case IT_ILIM:    if (v) fmt_a1(tmp, (uint16_t)(v * 100u)); else s = "OFF"; break;
+    case IT_USBOFF:  s = v ? RU_YES : RU_NO; break;
+    case IT_ILIM:    if (v) fmt_a1(tmp, (uint16_t)(v * 100u)); else s = RU_OFF; break;
     case IT_VMIN:
-        if (!v) { s = "OFF"; break; }
+        if (!v) { s = RU_OFF; break; }
         mv = (uint16_t)VMIN_MV(v);
         if (mv < 10000) fmt_v2(tmp, mv); else fmt_v1(tmp, mv);                 /* 4.85V, then 12.5V */
         break;
-    case IT_VCUT:    s = v ? "STOP RUN" : "LIMIT"; break;
+    case IT_VCUT:    s = v ? RU_STOP : RU_LIMIT; break;
     case IT_LMODE:   s = lim_mode_name(v); break;
     }
     rb_right(s, ROW_COLS - 1);
@@ -102,8 +103,8 @@ const char *menu_text(uint8_t row)
 {
     rb_begin(rowtxt);
     if (row == 0) {
-        rb_str(level ? CAT_LABEL[cat] : "MENU");
-        rb_pad(12); rb_str(level ? "HOLD:BACK" : "HOLD:SAVE");
+        rb_str(level ? CAT_LABEL[cat] : RU_MENU);
+        rb_pad(12); rb_str(level ? RU_HOLD_BACK_SHORT : RU_HOLD_SAVE);
         rb_pad(ROW_COLS - 3); rb_num((uint32_t)cursor + 1, 0); rb_ch('/'); rb_num(count(), 0);
     } else if (row <= count()) {
         uint8_t i = (uint8_t)(row - 1);
@@ -113,12 +114,12 @@ const char *menu_text(uint8_t row)
     } else if (row < MENU_ROWS - 1) {
         /* empty */
     } else if (level && is_locked(item()) && !editing) {
-        rb_str("LOCKED WHILE CHARGING");
+        rb_str(RU_LOCKED_CHARGING);
     } else {                                             /* short cues in the corners, above the two buttons under the screen */
-        rb_str(editing ? "< -" : "< UP");
-        rb_pad(editing ? 5 : 7);
-        rb_str(editing ? "BOTH OK HOLD:UNDO" : level ? "BOTH = EDIT" : "BOTH = OPEN");
-        rb_right(editing ? "+ >" : "DOWN >", ROW_COLS - 1);
+        rb_str(editing ? "< -" : RU_UP_ARROW);
+        rb_pad(editing ? 5 : 8);
+        rb_str(editing ? RU_EDIT_KEYS : level ? RU_BOTH_EDIT : RU_BOTH_OPEN);
+        rb_right(editing ? "+ >" : RU_DOWN_ARROW, ROW_COLS - 1);
     }
     return rb_end();
 }

@@ -11,6 +11,7 @@
 #define TICK_HZ      2000UL       /* Timer0 tick: 20000 clocks = 0.5 ms */
 #define NPORTS       6
 #define PWM_PERIOD   400            /* PWMA/PWMB ARR, prescaler 0: 100 kHz at 40 MHz */
+#define PORT_BLEED_OHM 18u         /* nominal load resistance per port */
 
 /* ADC channels (internal mux).  Per-port channels are in the tables below.
  * ADC1..6 sense port VOLTAGE and ADC 12,14,13,9,10,11 sense port CURRENT. */

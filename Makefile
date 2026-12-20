@@ -43,7 +43,7 @@ $(BUILD)/fw.bin: $(RELS)
 	makebin -p -s 65536 $(BUILD)/fw.ihx $(BUILD)/fw.bin   # the flash is 64 KB; makebin defaults to 32 KB
 	@echo "image: $$(stat -c %s $(BUILD)/fw.bin) bytes"
 
-$(BUILD)/openws3.html: tools/openws3.html tools/bundle.py $(BUILD)/fw.bin
+$(BUILD)/openws3.html: tools/openws3.html tools/bundle.py LICENSE $(BUILD)/fw.bin
 	python3 tools/bundle.py $(BUILD)/fw.bin tools/openws3.html $@
 
 $(BUILD)/test_%: test/test_%.c $(PURE) $(wildcard src/*.h) test/check.h

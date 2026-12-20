@@ -53,12 +53,12 @@ The unit shows its logo and beeps twice, then the main screen. It needs an input
 | Box | Shows |
 |---|---|
 | left | the charge current each port gets (`0.3A`). A `*` after it means some port has its own current or is switched off |
-| middle | the input voltage (`5.00V`). When the unit stops on its own, the reason replaces it, see [When something is wrong](#when-something-is-wrong) |
-| right | the target voltage the cells are charged to (`4.20V`) |
+| middle | the input voltage (`5.00V`) and the combined charging-port load expressed as estimated input current (`~1.27A`). The estimate uses the input voltage and excludes idle electronics consumption. When the unit stops on its own, the reason replaces the voltage |
+| right | the target voltage (`4.20V`) and the board's warm/normal indicator, which follows the fan thresholds. The board sensor has no calibration in degrees |
 
 The boxes turn red while charging.
 
-**The six cells** are the six ports, numbered by the coloured tab. Each shows the port's voltage and, below it, what it is doing.
+**The six cells** are the six ports, each marked with a small number. Each shows the port's voltage and, below it, what it is doing.
 An empty port reads `0.00V`. A cell reading below 1.00 V is treated as not there: a deeply discharged cell is not charged.
 
 The line under the voltage and the small square in the corner give the port state:
@@ -69,26 +69,25 @@ The line under the voltage and the small square in the corner give the port stat
 | `OFF` (dim) | none | idle, and this port is set to sit the run out |
 | `TEST` | yellow | a cell was found; the charger is checking it before charging |
 | `0.60A` | red | charging, at the measured current |
-| `LIMIT` | red | charging is wanted but an [input limit](#running-from-a-weak-supply-the-limits) holds this port until there is room |
+| measured current in the warning colour | warning colour | an [input limit](#running-from-a-weak-supply-the-limits) is holding this port until there is room |
 | `REST` | orange | output off for a moment; the cell voltage is read to decide what to do next |
 | `WAIT` | light green | this port is to be charged, but another cell is far above the target (a full cell on a storage setting) and would hold the supply voltage up; it is discharged first, then this one is tested and charged |
 | `DONE` | white; the whole cell is tinted green | the cell is at the target voltage; the port keeps watching it |
-| `BLEED` | blue | the cell is above the target, so the port discharges it down to the target |
+| `-0.23A` | blue | the port is discharging the cell towards the target. The current is estimated from the cell voltage and the 18 Ω load |
 | `ERR` | magenta, blinking | over-voltage or over-current on that port; it stays off until you remove the cell or stop the run |
 
-While charging, a port shows its measured current and the current it is aiming for (`>0.6A`) in turn, one second each, and the charge so far (`+35 MAH`) when there is some.
-Tap **B2** to hold one of these on all ports: the measured current (`0.60A`), the target (`>0.6A`), the charge (`+35 MAH`), and around again. After 15 s without a tap, or when the run stops, the ports go back to showing all in turn.
+During a run, charging and discharging ports show current for two seconds, then net charge in mAh for two seconds, and repeat.
+Empty ports show voltage only. The requested current appears in the port rows before the run, with per-port settings available by holding **B2**.
 
 <img src="docs/screens/main_charging.png" width="480">
 
-**The charge count.** A port that has taken or given at least 1 mAh since the run started (or since its cell was put in) adds the net
-charge to the line, as a third item while charging or a second one in the other states (`DONE`, `REST`, ...), one second like the others, in small letters for the unit: `+35MAH` went into the cell, `-12MAH` came out of
-it (it was discharged). The sign is always there. The count stops at 999 mAh either way. It stays on a `DONE` port, alternating with
-`DONE`, until the cell is removed. A discharge is estimated from the cell voltage, not measured. The web tool and `fwmon` show the same count.
+**The charge count.** The net count starts when the run starts or when a cell is inserted. `+35MAH` went into the cell and
+`-12MAH` came out of it. The count stops at 999 mAh either way. A finished port alternates its count with its status until the cell
+is removed. A discharge is estimated from the cell voltage. The web tool and `fwmon` show the same count.
 
 <img src="docs/screens/main_counts.png" width="480">
 
-A port held by a limit shows `LIMIT`, and a port set to `OFF` shows `OFF`; the `*` marks that some ports differ from the rest:
+A port held by a limit uses the warning colour, and a port set to `OFF` shows `OFF`. The `*` marks that some ports differ from the rest:
 
 <img src="docs/screens/main_limit.png" width="480">
 
@@ -109,7 +108,7 @@ The choice is saved a few seconds after your last tap.
 | 4.35 V | a full charge for high-voltage (HV) cells only. Never use it on a cell that is not rated for 4.35 V |
 | 3.80 V storage, 3.85 V storage | storage charge: the same as a full charge, but to a lower voltage, for cells you will not use for a while |
 
-A cell that is **above** the target is discharged down to it (`BLEED`), whichever target you chose.
+A cell that is **above** the target is discharged down to it, with its estimated discharge current shown as a negative value.
 Check the target before you insert a cell that you want to keep full.
 
 **Start and stop:** hold **B1** (about 0.35 s). Each port with a cell begins charging, ramping its current up gently. Hold **B1** again to stop.
@@ -188,6 +187,12 @@ While a run is going, **OK** on VOLTAGE or CURRENT does nothing and the bottom r
 
 DIAGNOSTICS opens six pages of raw readings for troubleshooting: power, port voltages, port currents, status, raw ADC values and the limits.
 **B2** is the next page, **B1** the previous one, and **BACK** returns to the menu. You do not need them for normal use.
+
+To compare a cell with a multimeter, stop the charging run and open **DIAGNOSTICS → 2/6 VOLTAGE CHECK**.
+Find the connected port. **LCD** shows the value rounded as on the main screen, **MEASURED** shows the same reading
+to three decimal places, and **RAW** shows the latest ADC count. Compare the multimeter with **MEASURED** on the same cell.
+This page only displays readings. No calibration values are stored or used for charging.
+
 The limits page (6) is the one worth knowing: it shows the estimated input current, the power budget and which ports are held (`H`) or waiting (`W`).
 
 <img src="docs/screens/diag_limits.png" width="480">
@@ -211,10 +216,10 @@ deliver, so you tell it. Both limits work on one **power budget**, the most the 
 | REGULATION | Who gets the current first |
 |---|---|
 | `EQUAL` | the port with the lowest current, so the currents even out |
-| `CH1 FIRST` | port 1, then port 2 and so on. The highest port number is reduced first, down to nothing (`LIMIT`) |
+| `CH1 FIRST` | port 1, then port 2 and so on. The highest port number is reduced first, down to zero if needed |
 | `HIGH V FIRST` | the cell with the highest voltage, so the nearly full cells finish first |
 
-A port held back by a limit shows `LIMIT` and starts again as soon as there is room. Ports only grow into the budget, never past it, so a newly
+A port held back by a limit uses the warning colour and starts again as soon as there is room. Ports only grow into the budget, never past it, so a newly
 inserted cell cannot draw more before the others have given way.
 
 ### Example: charging from a laptop USB port
@@ -226,7 +231,7 @@ or the laptop switches it off.
 
 1. Leave MIN IN VOLTS at its default of **4.90 V** and BELOW MIN on `LIMIT`. This works with most ports.
 2. Put one or two cells in, then **hold B1** to start. Watch the middle box on the main screen: it shows the input voltage under load.
-   Ports that cannot get room show `LIMIT`, and the currents of the others drop. That is the limiter keeping the input at the floor, not a fault.
+   Ports that cannot get room use the warning colour, and the currents of the others drop as the limiter keeps the input at the floor.
 3. If the source copes and charging is slower than you need, lower the floor one step, to **4.85 V**. The charger then lets the input sag a bit
    more before it throttles, so the ports draw more.
 4. If the port drops out, or the laptop disconnects it, the floor is too low for that source. Raise it a step (4.90 V, then 4.95 V, 5.00 V) and try again.
@@ -321,8 +326,8 @@ fault: everything stays off until the power is cycled (the USB link keeps workin
 | `V LIMIT` in the input box | the input fell below MIN IN VOLTS with BELOW MIN on `STOP RUN` | as above, or set BELOW MIN to `LIMIT` |
 | a port shows `ERR` | over-voltage or over-current on that port | remove the cell, check it, or stop the run |
 | a port stays at `0.00V` | no cell, or a cell below 1.00 V, which is not charged | check the contacts and the cell |
-| a port shows `LIMIT` | an input limit holds it | wait for room, or raise MAX IN AMPS, or use a stronger supply |
-| a port shows `BLEED` | the cell is above the target voltage and is being discharged | wait, or choose a higher target |
+| a charging port's current is the warning colour | an input limit holds it | wait for room, or raise MAX IN AMPS, or use a stronger supply |
+| a port shows a negative current | the cell is above the target voltage and is being discharged | wait, or choose a higher target |
 | menu item says `LOCKED WHILE CHARGING` | voltage and current cannot change during a run | stop the run first |
 
 For monitoring from a computer, the web tool and flashing, see `README.md` and `USB.md`.

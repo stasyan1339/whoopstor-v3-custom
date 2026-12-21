@@ -4,6 +4,12 @@
 
 [Сайт прошивки](https://vifly.fpvs.workers.dev)
 
+## Экран зарядника
+
+| Заставка | Зарядка |
+|---|---|
+| <img src="docs/screens/splash.png" width="340" alt="Заставка WHOOPSTOR"> | <img src="docs/screens/main_charging.png" width="340" alt="Измеренный ток по портам"> |
+
 ## Отличия от OpenWS3 0.3-beta.1
 
 - **Интерфейс.** Русские меню и сообщения, обновлённый пиксельный шрифт и маленькие номера портов.
